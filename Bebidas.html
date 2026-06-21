@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Juego: Países y Bebidas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;900&display=swap');
+        body { font-family: 'Nunito', sans-serif; background: linear-gradient(135deg, #f0f9ff 0%, #e0e7ff 100%); min-height: 100vh; margin: 0; }
+        .card-btn { transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); user-select: none; cursor: pointer; }
+        .card-btn:hover:not(.matched):not(.selected) { transform: translateY(-3px); box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.12); }
+        .selected { border-color: #3b82f6 !important; background-color: #eff6ff !important; transform: scale(1.02); }
+        .matched { border-color: #22c55e !important; background-color: #f0fdf4 !important; opacity: 0.55; filter: grayscale(65%); pointer-events: none; }
+        .error { border-color: #ef4444 !important; background-color: #fef2f2 !important; animation: shake 0.4s ease-in-out; }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+        .pointer-none { pointer-events: none; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="p-4 md:p-8 text-slate-800">
+
+    <main class="max-w-7xl mx-auto">
+        <header class="text-center mb-8 bg-white/80 backdrop-blur-md p-6 rounded-3xl shadow-sm border border-slate-200">
+            <h1 class="text-4xl md:text-5xl font-black text-indigo-900 mb-3">🌎 Países & Bebidas 🍹</h1>
+            <p class="text-lg text-slate-600 mb-6">Haz clic en un país y luego selecciona su bebida tradicional característica.</p>
+            
+            <div class="inline-flex items-center gap-3 bg-indigo-50 border border-indigo-100 px-6 py-2.5 rounded-2xl">
+                <span class="text-indigo-950 font-bold uppercase tracking-wider text-sm">Puntuación:</span>
+                <span id="score-display" class="text-2xl font-black text-indigo-600">0</span> 
+                <span class="text-indigo-950 font-bold">/ 10</span>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <div class="lg:col-span-4 flex flex-col gap-3 bg-white/60 p-4 rounded-3xl border border-white">
+                <h2 class="text-xs font-black text-center text-slate-400 uppercase tracking-widest mb-1">Paso 1: País</h2>
+                <div id="countries-container" class="flex flex-row lg:flex-col gap-3 overflow-x-auto lg:overflow-y-auto no-scrollbar pb-2 lg:pb-0"></div>
+            </div>
+
+            <div class="lg:col-span-8 flex flex-col gap-3">
+                <h2 class="text-xs font-black text-center text-slate-400 uppercase tracking-widest mb-1 bg-white/60 py-1.5 rounded-2xl border border-white">Paso 2: Bebida típica</h2>
+                <div id="drinks-container" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+            </div>
+        </div>
+
+        <div id="victory-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+            <div class="bg-white rounded-3xl p-8 max-w-sm w-full text-center shadow-2xl">
+                <div class="text-6xl mb-4">🏆</div>
+                <h2 class="text-3xl font-black text-indigo-900 mb-2">¡Excelente!</h2>
+                <p class="text-slate-600 mb-6">Emparejaste las 10 referencias a la perfección.</p>
+                <button onclick="window.location.reload()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 rounded-xl shadow-lg transition-colors cursor-pointer">Jugar de nuevo</button>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Base de datos actualizada con Bolivia
+        const baseDatos = [
+            { id: "ar", pais: "Argentina", bandera: "🇦🇷", nombre: "Fernet", icono: "🥃", descripcion: "Amargo licor de hierbas que se bebe casi siempre mezclado con refresco de cola y mucho hielo." },
+            { id: "bo", pais: "Bolivia", bandera: "🇧🇴", nombre: "Singani", icono: "🍇", descripcion: "Aguardiente de uva moscatel de altura. Base del 'Chuflay', su cóctel más famoso con ginger ale y limón." },
+            { id: "cl", pais: "Chile", bandera: "🇨🇱", nombre: "Pisco", icono: "🍸", descripcion: "Aguardiente de uva. El indiscutible rey de la noche, ya sea en 'Piscola' o batido en un 'Sour'." },
+            { id: "co", pais: "Colombia", bandera: "🇨🇴", nombre: "Tinto", icono: "☕", descripcion: "Cuidado con la trampa: en este país pedir esto significa recibir una reconfortante taza de café negro." },
+            { id: "cu", pais: "Cuba", bandera: "🇨🇺", nombre: "Mojito", icono: "🍹", descripcion: "Cóctel caribeño infalible compuesto por ron blanco, zumo de lima, azúcar, hielo y hierbabuena." },
+            { id: "es", pais: "España", bandera: "🇪🇸", nombre: "Sangría", icono: "🍷", descripcion: "Vino tinto macerado con generosos trozos de fruta cítrica, hielo, azúcar y un toque de licor." },
+            { id: "mx", pais: "México", bandera: "🇲🇽", nombre: "Tequila", icono: "🍋", descripcion: "El destilado de agave azul más célebre del mundo, originario de los campos de Jalisco." },
+            { id: "py", pais: "Paraguay", bandera: "🇵🇾", nombre: "Tereré", icono: "🧉", descripcion: "Primo frío del mate. Infusión de yerba que se ceba con agua completamente helada y 'yuyos'." },
+            { id: "pr", pais: "Puerto Rico", bandera: "🇵🇷", nombre: "Piña Colada", icono: "🍍", descripcion: "Nació en San Arcade en los años 50. Batido tropical de crema de coco, zumo de piña fresca y ron." },
+            { id: "uy", pais: "Uruguay", bandera: "🇺🇾", nombre: "Medio y medio", icono: "🥂", descripcion: "Bebida del Mercado del Puerto de Montevideo: mezcla exacta de vino blanco seco y espumoso dulce." }
+        ];
+
+        let selPais = null, selBebida = null, aciertos = 0, bloqueado = false;
+        const contPaises = document.getElementById('countries-container');
+        const contBebidas = document.getElementById('drinks-container');
+        const displayPuntuacion = document.getElementById('score-display');
+        const modalVictoria = document.getElementById('victory-modal');
+
+        const barajar = (arr) => arr.sort(() => Math.random() - 0.5);
+
+        function procesarClic(el) {
+            if (bloqueado || el.classList.contains('matched') || el.classList.contains('selected')) return;
+            if (el.dataset.tipo === 'pais') { if(selPais) selPais.classList.remove('selected'); selPais = el; } 
+            else { if(selBebida) selBebida.classList.remove('selected'); selBebida = el; }
+            el.classList.add('selected');
+            if (selPais && selBebida) verificarPareja();
+        }
+
+        function verificarPareja() {
+            bloqueado = true;
+            if (selPais.dataset.id === selBebida.dataset.id) {
+                selPais.classList.replace('selected', 'matched');
+                selBebida.classList.replace('selected', 'matched');
+                displayPuntuacion.textContent = ++aciertos;
+                selPais = null; selBebida = null; bloqueado = false;
+                if (aciertos === baseDatos.length) setTimeout(() => modalVictoria.classList.remove('hidden'), 400);
+            } else {
+                selPais.classList.add('error'); selBebida.classList.add('error');
+                setTimeout(() => {
+                    selPais.classList.remove('selected', 'error'); selBebida.classList.remove('selected', 'error');
+                    selPais = null; selBebida = null; bloqueado = false;
+                }, 550);
+            }
+        }
+
+        barajar([...baseDatos]).forEach(item => {
+            const btn = document.createElement('button');
+            btn.className = 'card-btn flex items-center gap-3.5 w-44 lg:w-full bg-white border-2 border-slate-200 p-4 rounded-2xl font-bold text-left text-slate-700';
+            btn.dataset.id = item.id; btn.dataset.tipo = 'pais';
+            btn.innerHTML = `<span class="text-3xl pointer-none">${item.bandera}</span><span class="pointer-none leading-tight">${item.pais}</span>`;
+            btn.onclick = () => procesarClic(btn);
+            contPaises.appendChild(btn);
+        });
+
+        barajar([...baseDatos]).forEach(item => {
+            const card = document.createElement('button');
+            card.className = 'card-btn group flex flex-col bg-white border-2 border-slate-200 rounded-2xl overflow-hidden text-left h-full';
+            card.dataset.id = item.id; card.dataset.tipo = 'bebida';
+            card.innerHTML = `
+                <div class="h-32 w-full bg-slate-900 flex items-center justify-center relative overflow-hidden select-none">
+                    <span class="text-6xl transform group-hover:scale-110 transition-transform duration-200 pointer-none">${item.icono}</span>
+                    <h3 class="absolute bottom-2 left-3 text-white font-black text-lg tracking-wide z-10 drop-shadow pointer-none">${item.nombre}</h3>
+                </div>
+                <div class="p-3.5 pointer-none flex-grow flex items-center bg-white"><p class="text-xs text-slate-600 leading-relaxed">${item.descripcion}</p></div>`;
+            card.onclick = () => procesarClic(card);
+            contBebidas.appendChild(card);
+        });
+    </script>
+</body>
+</html>
